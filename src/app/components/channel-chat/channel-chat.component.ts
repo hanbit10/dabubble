@@ -11,7 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ChannelService } from '../../services/channel.service';
 import { ChannelHeaderComponent } from './channel-header/channel-header.component';
 import { ActivatedRoute } from '@angular/router';
-import { filter, map, Subscription } from 'rxjs';
+import { distinctUntilChanged, filter, map, Subscription, switchMap } from 'rxjs';
 import { Channel } from '../../models/channels';
 import { ChannelProfileComponent } from './channel-profile/channel-profile.component';
 import { ChannelAddUserComponent } from './channel-add-user/channel-add-user.component';
@@ -45,12 +45,8 @@ import { SendMessageComponent } from '../send-message/send-message.component';
 })
 export class ChannelChatComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
-  private channelSubscription!: Subscription;
-  private routeSubscription!: Subscription;
   private routeParentSubscription?: Subscription;
   subscriptions: Subscription[] = [
-    this.channelSubscription,
-    this.routeSubscription,
     this.routeParentSubscription!,
   ];
   currentChannelId: string = '';
@@ -110,26 +106,22 @@ export class ChannelChatComponent implements OnInit, OnDestroy {
   }
 
   subToMessage() {
-    this.routeSubscription = this.route.paramMap.subscribe((paramMap) => {
-      const id = paramMap.get('id');
-      if (id) {
-        this.currentChannelId = id;
-        this.messageService.unsubscribeFromMessages();
-        this.messageService.subMessageList(this.currentChannelId, 'channels');
-        this.getCurrentChannel();
-      }
-    });
-  }
-
-  getCurrentChannel() {
-    this.channelSubscription = this.channelService.channels$
+    this.route.paramMap
       .pipe(
-        filter((channels) => channels.length > 0),
-        map((channels) => {
-          return channels.find(
-            (channel) => channel.uid === this.currentChannelId,
+        map((paramMap) => paramMap.get('id')),
+        filter((id): id is string => !!id),
+        distinctUntilChanged(),
+        switchMap((id) => {
+          this.currentChannelId = id;
+          this.messageService.unsubscribeFromMessages();
+          this.messageService.subMessageList(id, 'channels');
+
+          return this.channelService.channels$.pipe(
+            filter((channels) => channels.length > 0),
+            map((channels) => channels.find((channel) => channel.uid === id)),
           );
         }),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((currentChannel) => {
         if (currentChannel) {
