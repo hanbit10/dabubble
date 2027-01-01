@@ -1,10 +1,13 @@
 import {
   Component,
+  DestroyRef,
+  inject,
   OnDestroy,
   OnInit,
   ElementRef,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ChannelService } from '../../services/channel.service';
 import { ChannelHeaderComponent } from './channel-header/channel-header.component';
 import { ActivatedRoute } from '@angular/router';
@@ -41,13 +44,12 @@ import { SendMessageComponent } from '../send-message/send-message.component';
   styleUrl: './channel-chat.component.scss',
 })
 export class ChannelChatComponent implements OnInit, OnDestroy {
+  private readonly destroyRef = inject(DestroyRef);
   private channelSubscription!: Subscription;
-  private messageSubscription!: Subscription;
   private routeSubscription!: Subscription;
   private routeParentSubscription?: Subscription;
   subscriptions: Subscription[] = [
     this.channelSubscription,
-    this.messageSubscription,
     this.routeSubscription,
     this.routeParentSubscription!,
   ];
@@ -148,11 +150,11 @@ export class ChannelChatComponent implements OnInit, OnDestroy {
   }
 
   getMessages() {
-    this.messageSubscription = this.messageService.messages$.subscribe(
-      (messages) => {
+    this.messageService.messages$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((messages) => {
         this.currentMessages = this.utilityService.sortedArray(messages);
-      },
-    );
+      });
   }
 
   onSubmit(messageForm: NgForm) {
