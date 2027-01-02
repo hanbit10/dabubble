@@ -11,7 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ChannelService } from '../../services/channel.service';
 import { ChannelHeaderComponent } from './channel-header/channel-header.component';
 import { ActivatedRoute } from '@angular/router';
-import { distinctUntilChanged, filter, map, Subscription, switchMap } from 'rxjs';
+import { distinctUntilChanged, filter, map, switchMap } from 'rxjs';
 import { Channel } from '../../models/channels';
 import { ChannelProfileComponent } from './channel-profile/channel-profile.component';
 import { ChannelAddUserComponent } from './channel-add-user/channel-add-user.component';
@@ -45,10 +45,6 @@ import { SendMessageComponent } from '../send-message/send-message.component';
 })
 export class ChannelChatComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
-  private routeParentSubscription?: Subscription;
-  subscriptions: Subscription[] = [
-    this.routeParentSubscription!,
-  ];
   currentChannelId: string = '';
   currentUserId: string = '';
   allChannels: any[] = [];
@@ -131,14 +127,14 @@ export class ChannelChatComponent implements OnInit, OnDestroy {
   }
 
   getCurrentUserId() {
-    this.routeParentSubscription = this.route.parent?.paramMap.subscribe(
-      (paramMap) => {
+    this.route.parent?.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((paramMap) => {
         const parentId = paramMap.get('id');
         if (parentId) {
           this.currentUserId = parentId;
         }
-      },
-    );
+      });
   }
 
   getMessages() {
@@ -161,7 +157,6 @@ export class ChannelChatComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.utilityService.unsubscribe(this.subscriptions);
     this.messageService.unsubscribeFromMessages();
   }
 }
